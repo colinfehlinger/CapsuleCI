@@ -1,0 +1,1797 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <title>CapsuleCI Dashboard (Dev)</title>
+  <link rel="icon" type="image/x-icon" href="/favicon.ico" />
+  <meta name="viewport" content="width=device-width, initial-scale=1" />
+  <style>
+    *, *::before, *::after { box-sizing: border-box; }
+
+    body {
+      font-family: system-ui, -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif;
+      margin: 0;
+      padding: 20px;
+      background: #0f172a;
+      color: #e5e7eb;
+    }
+
+    h1 { margin: 0 0 4px; font-size: 1.4rem; }
+
+    .meta {
+      font-size: 0.85rem;
+      color: #9ca3af;
+      margin-bottom: 18px;
+      line-height: 1.4;
+    }
+
+    /* ── Buttons ── */
+    button {
+      padding: 7px 14px;
+      border-radius: 999px;
+      border: none;
+      cursor: pointer;
+      background: #2563eb;
+      color: white;
+      font-weight: 500;
+      font-size: 0.85rem;
+    }
+    button:hover { background: #1d4ed8; }
+    button:disabled { opacity: 0.55; cursor: not-allowed; }
+    button.secondary {
+      background: #1f2937;
+      color: #9ca3af;
+      border: 1px solid #374151;
+    }
+    button.secondary:hover { background: #374151; color: #e5e7eb; }
+
+    /* ── Layout ── */
+    #layout {
+      display: grid;
+      grid-template-columns: 2fr 1.35fr;
+      gap: 20px;
+      margin-top: 14px;
+    }
+    @media (max-width: 1100px) { #layout { grid-template-columns: 1fr; } }
+
+    /* ── Table ── */
+    table {
+      width: 100%;
+      border-collapse: collapse;
+      font-size: 0.875rem;
+    }
+    th, td {
+      border-bottom: 1px solid #1f2937;
+      padding: 8px 10px;
+      text-align: left;
+      vertical-align: top;
+    }
+    th { background: #111827; position: sticky; top: 0; z-index: 1; font-size: 0.8rem; color: #9ca3af; }
+    tr:hover { background: #111827; }
+    .row-clickable { cursor: pointer; }
+    .row-selected { background: #0b1120 !important; outline: 1px solid #2563eb; }
+
+    /* ── Status pills ── */
+    .status {
+      font-weight: 600;
+      padding: 2px 8px;
+      border-radius: 999px;
+      font-size: 0.75rem;
+      display: inline-block;
+      white-space: nowrap;
+    }
+    .status-NEW { background: #0f172a; color: #e5e7eb; border: 1px solid #4b5563; }
+    .status-FAILING_COMMAND_PENDING { background: #0b1120; color: #fde68a; border: 1px solid rgba(245,158,11,.6); }
+    .status-REPLAY_BUILDING { background: #fbbf24; color: #111827; }
+    .status-REPLAY_RUNNING { background: #22c55e; color: #052e16; }
+    .status-DIFF_WAITING { background: #38bdf8; color: #0b1120; }
+    .status-DONE { background: #a78bfa; color: #0b1120; }
+    .status-REPLAY_DONE { background: #a78bfa; color: #0b1120; }
+
+    /* Drift Fixer statuses */
+    .status-DRIFT { background: #f59e0b; color: #1f2937; }
+    .status-DRIFT_CONFIRMED { background: #f59e0b; color: #1f2937; }
+    .status-DRIFT_REJECTED { background: #6b7280; color: #f3f4f6; }
+    .status-DRIFT_CLASSIFICATION_PENDING { background: #fbbf24; color: #111827; }
+    .status-CHANGE_MAP_BUILDING { background: #fbbf24; color: #111827; }
+    .status-CHANGE_MAP_COMPLETE { background: #34d399; color: #052e16; }
+    .status-PATCH_GENERATION_PENDING { background: #fbbf24; color: #111827; }
+    .status-PATCH_GENERATION_COMPLETE { background: #34d399; color: #052e16; }
+    .status-VERIFICATION_RUNNING { background: #60a5fa; color: #0b1120; }
+    .status-VERIFICATION_PENDING { background: #60a5fa; color: #0b1120; }
+    .status-VERIFICATION_PASSED { background: #22c55e; color: #052e16; }
+    .status-VERIFICATION_FAILED { background: #ef4444; color: #f9fafb; }
+    .status-FIX_PR_PENDING { background: #6366f1; color: #f9fafb; }
+    .status-FIX_PR_CREATED { background: #6366f1; color: #f9fafb; }
+    .status-FIX_PR_ERROR { background: #dc2626; color: #f9fafb; }
+    .status-CI_ALREADY_FAILING { background: rgba(245,158,11,.2); border: 1.5px solid #f59e0b; color: #fcd34d; }
+
+    /* Causality statuses */
+    .status-LAST_GREEN_PENDING { background: #fbbf24; color: #111827; }
+    .status-LAST_GREEN_FOUND { background: #34d399; color: #052e16; }
+    .status-LAST_GREEN_NOT_FOUND { background: #f87171; color: #1f2937; }
+    .status-LAST_GREEN_ERROR { background: #ef4444; color: #f9fafb; }
+    .status-DUAL_REPLAY_PENDING { background: #60a5fa; color: #0b1120; }
+    .status-DUAL_REPLAY_RUNNING { background: #22c55e; color: #052e16; }
+    .status-ATTRIBUTION_PENDING { background: #c084fc; color: #0b1120; }
+    .status-ATTRIBUTION_COMPLETE { background: #a78bfa; color: #0b1120; }
+    .status-PR_COMMENTED { background: #6366f1; color: #f9fafb; }
+    .status-ERROR, .status-REPLAY_FAILED, .status-REPLAY_TIMEOUT, .status-REPLAY_TIMED_OUT {
+      background: #ef4444; color: #f9fafb;
+    }
+
+    /* ── Detail Panel ── */
+    #capsule-details {
+      background: #020617;
+      border-radius: 12px;
+      padding: 16px;
+      border: 1px solid #1f2937;
+      overflow-y: auto;
+      max-height: calc(100vh - 120px);
+    }
+    #capsule-details h2 {
+      margin: 0 0 12px;
+      font-size: 1rem;
+      display: flex;
+      align-items: center;
+      gap: 8px;
+    }
+    #capsule-id {
+      font-family: monospace;
+      font-size: 0.8rem;
+      color: #9ca3af;
+    }
+
+    /* ── Section card ── */
+    .section-card {
+      background: #0b1120;
+      border-radius: 8px;
+      border: 1px solid #1f2937;
+      margin-bottom: 12px;
+      overflow: hidden;
+    }
+    .section-header {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      padding: 10px 14px;
+      cursor: pointer;
+      user-select: none;
+      border-bottom: 1px solid #1f2937;
+    }
+    .section-header:hover { background: #111827; }
+    .section-header h3 {
+      margin: 0;
+      font-size: 0.85rem;
+      font-weight: 600;
+      display: flex;
+      align-items: center;
+      gap: 6px;
+    }
+    .section-chevron {
+      color: #4b5563;
+      font-size: 0.75rem;
+      transition: transform 0.2s;
+    }
+    .section-chevron.open { transform: rotate(90deg); }
+    .section-body { padding: 12px 14px; }
+    .section-body.collapsed { display: none; }
+
+    /* ── Overview rows ── */
+    .overview-grid {
+      display: grid;
+      grid-template-columns: 1fr 1fr;
+      gap: 8px 12px;
+    }
+    .ov-label { font-size: 0.7rem; text-transform: uppercase; color: #6b7280; margin-bottom: 2px; }
+    .ov-value { font-size: 0.85rem; font-weight: 500; }
+    .ov-value.mono { font-family: monospace; font-size: 0.8rem; }
+
+    /* ── Drift classification ── */
+    .drift-badge {
+      display: inline-flex;
+      align-items: center;
+      gap: 5px;
+      padding: 4px 10px;
+      border-radius: 6px;
+      font-size: 0.8rem;
+      font-weight: 700;
+      border: 1.5px solid;
+    }
+    .drift-DRIFT { background: rgba(245,158,11,.15); border-color: #f59e0b; color: #fcd34d; }
+    .drift-NOT_DRIFT { background: rgba(107,114,128,.15); border-color: #6b7280; color: #9ca3af; }
+    .drift-UNKNOWN { background: rgba(107,114,128,.1); border-color: #374151; color: #6b7280; }
+
+    .confidence-badge {
+      display: inline-block;
+      padding: 2px 6px;
+      border-radius: 4px;
+      font-size: 0.7rem;
+      font-weight: 600;
+    }
+    .confidence-HIGH { background: #22c55e; color: #052e16; }
+    .confidence-MEDIUM { background: #eab308; color: #1f2937; }
+    .confidence-LOW { background: #6b7280; color: #f3f4f6; }
+
+    .drift-reason {
+      margin-top: 8px;
+      font-size: 0.82rem;
+      color: #d1d5db;
+      line-height: 1.5;
+      padding: 8px 10px;
+      background: #111827;
+      border-radius: 6px;
+      border-left: 3px solid #f59e0b;
+    }
+
+    /* ── Verification results ── */
+    .verification-bar-wrap {
+      background: #1f2937;
+      border-radius: 4px;
+      height: 10px;
+      overflow: hidden;
+      margin: 6px 0;
+    }
+    .verification-bar-fill {
+      height: 100%;
+      border-radius: 4px;
+      transition: width 0.4s ease;
+    }
+    .verification-bar-fill.passed { background: #22c55e; }
+    .verification-bar-fill.failed { background: #ef4444; }
+    .verification-bar-fill.partial { background: #f59e0b; }
+
+    .verification-score {
+      font-size: 1.4rem;
+      font-weight: 700;
+      line-height: 1;
+    }
+    .verification-score.all-passed { color: #22c55e; }
+    .verification-score.partial { color: #f59e0b; }
+    .verification-score.failed { color: #ef4444; }
+
+    /* ── Patch viewer ── */
+    .patch-file-header {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      padding: 7px 10px;
+      background: #111827;
+      border-radius: 6px;
+      margin-bottom: 6px;
+      font-family: monospace;
+      font-size: 0.78rem;
+      color: #9ca3af;
+      border: 1px solid #1f2937;
+    }
+    .patch-file-header .filename { color: #e5e7eb; font-weight: 600; }
+    .patch-file-badge {
+      font-size: 0.7rem;
+      padding: 1px 6px;
+      border-radius: 3px;
+      font-family: sans-serif;
+    }
+    .patch-file-badge.py { background: #1d4ed8; color: #dbeafe; }
+    .patch-file-badge.ts { background: #0e7490; color: #cffafe; }
+    .patch-file-badge.js { background: #713f12; color: #fef9c3; }
+
+    .hunk-block {
+      border: 1px solid #1f2937;
+      border-radius: 6px;
+      overflow: hidden;
+      margin-bottom: 8px;
+      font-family: monospace;
+      font-size: 0.78rem;
+    }
+    .hunk-reason {
+      padding: 4px 10px;
+      background: #161d2e;
+      color: #6b7280;
+      font-size: 0.72rem;
+      font-family: sans-serif;
+      border-bottom: 1px solid #1f2937;
+    }
+    .hunk-reason .change-type {
+      display: inline-block;
+      padding: 1px 5px;
+      border-radius: 3px;
+      font-size: 0.68rem;
+      font-weight: 600;
+      margin-left: 4px;
+      font-family: sans-serif;
+    }
+    .ct-SIGNATURE_CHANGE, .ct-SIGNATURE { background: #f59e0b22; color: #fcd34d; border: 1px solid #f59e0b44; }
+    .ct-SYMBOL_RENAME { background: #6366f122; color: #a5b4fc; border: 1px solid #6366f144; }
+    .ct-IMPORT_PATH { background: #0e749022; color: #67e8f9; border: 1px solid #0e749044; }
+    .ct-TYPE_RENAME { background: #8b5cf622; color: #c4b5fd; border: 1px solid #8b5cf644; }
+    .ct-DECORATOR_CHANGE, .ct-DECORATOR { background: #dc262622; color: #fca5a5; border: 1px solid #dc262644; }
+    .ct-other { background: #1f293722; color: #9ca3af; border: 1px solid #37415144; }
+
+    .diff-line {
+      display: flex;
+      padding: 2px 0;
+    }
+    .diff-line-num {
+      width: 36px;
+      text-align: right;
+      padding-right: 8px;
+      color: #4b5563;
+      user-select: none;
+      flex-shrink: 0;
+    }
+    .diff-line-content { flex: 1; padding-left: 6px; white-space: pre-wrap; word-break: break-all; }
+    .diff-line.removed { background: rgba(239,68,68,.12); }
+    .diff-line.removed .diff-line-content { color: #fca5a5; }
+    .diff-line.removed .diff-line-num::before { content: "-"; }
+    .diff-line.added { background: rgba(34,197,94,.1); }
+    .diff-line.added .diff-line-content { color: #86efac; }
+    .diff-line.added .diff-line-num::before { content: "+"; }
+
+    .no-patches-note {
+      color: #6b7280;
+      font-size: 0.82rem;
+      text-align: center;
+      padding: 20px 0;
+    }
+
+    /* ── Changemap ── */
+    .changemap-category {
+      margin-bottom: 10px;
+    }
+    .changemap-category-title {
+      font-size: 0.72rem;
+      text-transform: uppercase;
+      font-weight: 600;
+      color: #6b7280;
+      margin-bottom: 4px;
+    }
+    .changemap-item {
+      display: flex;
+      align-items: center;
+      gap: 6px;
+      padding: 5px 8px;
+      background: #111827;
+      border-radius: 4px;
+      margin-bottom: 3px;
+      font-family: monospace;
+      font-size: 0.78rem;
+    }
+    .cm-old { color: #fca5a5; text-decoration: line-through; }
+    .cm-arrow { color: #4b5563; }
+    .cm-new { color: #86efac; }
+    .cm-src { color: #6b7280; font-size: 0.7rem; margin-left: auto; }
+
+    /* ── PR link ── */
+    .pr-section-row {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      padding: 8px 0;
+    }
+    .pr-link {
+      display: inline-flex;
+      align-items: center;
+      gap: 6px;
+      padding: 6px 14px;
+      background: #1e40af;
+      color: #dbeafe;
+      border-radius: 6px;
+      text-decoration: none;
+      font-weight: 600;
+      font-size: 0.85rem;
+      transition: background 0.15s;
+    }
+    .pr-link:hover { background: #1d4ed8; }
+
+    /* ── Status message box ── */
+    .status-message-box {
+      background: rgba(245,158,11,.1);
+      border: 1.5px solid #f59e0b;
+      border-radius: 8px;
+      padding: 10px 12px;
+      margin-bottom: 10px;
+      font-size: 0.83rem;
+      color: #fcd34d;
+      line-height: 1.5;
+    }
+    .status-message-box strong { color: #fbbf24; display: block; margin-bottom: 2px; }
+    .status-message-box.hidden { display: none; }
+
+    /* ── Misc ── */
+    .hidden { display: none; }
+    .pill {
+      display: inline-block;
+      padding: 2px 8px;
+      border-radius: 999px;
+      background: #111827;
+      color: #9ca3af;
+      font-size: 0.72rem;
+      margin-right: 4px;
+      white-space: nowrap;
+    }
+
+    #status-message { margin-top: 4px; font-size: 0.82rem; color: #9ca3af; }
+    #detail-message { margin-top: 6px; font-size: 0.82rem; color: #9ca3af; }
+
+    .sha-link { color: #60a5fa; text-decoration: none; }
+    .sha-link:hover { text-decoration: underline; }
+
+    /* Loading spinner (inline) */
+    .spinner {
+      display: inline-block;
+      width: 14px;
+      height: 14px;
+      border: 2px solid #1f2937;
+      border-top-color: #3b82f6;
+      border-radius: 50%;
+      animation: spin 0.7s linear infinite;
+      vertical-align: middle;
+      margin-right: 6px;
+    }
+    @keyframes spin { to { transform: rotate(360deg); } }
+
+    /* ── Loading overlay ── */
+    .loading-overlay {
+      position: fixed;
+      inset: 0;
+      background: rgba(15, 23, 42, 0.97);
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      z-index: 9999;
+      transition: opacity 0.3s ease;
+    }
+    .loading-overlay.hidden { opacity: 0; pointer-events: none; }
+    .loading-spinner {
+      width: 44px;
+      height: 44px;
+      border: 3px solid #1f2937;
+      border-top-color: #3b82f6;
+      border-radius: 50%;
+      animation: spin 0.8s linear infinite;
+      margin: 0 auto 16px;
+    }
+    .loading-overlay p {
+      color: #9ca3af;
+      font-size: 0.9rem;
+      margin: 0;
+      text-align: center;
+    }
+
+    /* ── Empty state ── */
+    .empty-state {
+      text-align: center;
+      padding: 48px 20px;
+    }
+    .empty-state-icon { font-size: 3rem; margin-bottom: 12px; opacity: 0.5; }
+    .empty-state h3 { font-size: 1.2rem; color: #e5e7eb; margin: 0 0 8px; }
+    .empty-state p { font-size: 0.88rem; color: #9ca3af; margin: 0 0 24px; }
+    .getting-started {
+      background: #111827;
+      border: 1px solid #1f2937;
+      border-radius: 8px;
+      padding: 20px;
+      text-align: left;
+      max-width: 460px;
+      margin: 0 auto;
+    }
+    .getting-started h4 {
+      margin: 0 0 12px;
+      font-size: 0.85rem;
+      color: #e5e7eb;
+    }
+    .getting-started ol {
+      margin: 0;
+      padding-left: 20px;
+      color: #9ca3af;
+      font-size: 0.82rem;
+      line-height: 1.7;
+    }
+
+    /* ── Error state ── */
+    .error-state {
+      text-align: center;
+      padding: 48px 20px;
+    }
+    .error-state-icon { font-size: 2.5rem; margin-bottom: 12px; }
+    .error-state h3 { font-size: 1.1rem; color: #f87171; margin: 0 0 8px; }
+    .error-state > p { font-size: 0.85rem; color: #9ca3af; margin: 0 0 20px; }
+    .retry-btn {
+      background: #2563eb;
+      color: white;
+      border: none;
+      padding: 8px 24px;
+      font-size: 0.85rem;
+      border-radius: 6px;
+      cursor: pointer;
+      margin-bottom: 24px;
+    }
+    .retry-btn:hover { background: #1d4ed8; }
+    .troubleshooting-box {
+      background: rgba(245, 158, 11, 0.08);
+      border-left: 3px solid #f59e0b;
+      border-radius: 4px;
+      padding: 14px 16px;
+      text-align: left;
+      max-width: 500px;
+      margin: 0 auto;
+    }
+    .troubleshooting-box h4 {
+      margin: 0 0 10px;
+      font-size: 0.82rem;
+      color: #fcd34d;
+    }
+    .troubleshooting-box ul {
+      margin: 0;
+      padding-left: 18px;
+      color: #9ca3af;
+      font-size: 0.78rem;
+      line-height: 1.7;
+    }
+    .troubleshooting-box strong { color: #e5e7eb; }
+
+    /* ── Verification explanation ── */
+    .verification-explain {
+      margin-top: 12px;
+      background: #111827;
+      border-radius: 6px;
+      padding: 12px 14px;
+      font-size: 0.8rem;
+      line-height: 1.6;
+      color: #9ca3af;
+    }
+    .verification-explain h4 {
+      margin: 0 0 6px;
+      font-size: 0.82rem;
+      color: #e5e7eb;
+    }
+    .verification-explain ul, .verification-explain ol {
+      margin: 4px 0 12px;
+      padding-left: 18px;
+    }
+    .verification-explain li { margin-bottom: 4px; }
+    .verification-explain strong { color: #e5e7eb; }
+    .help-links {
+      display: flex;
+      gap: 8px;
+      margin-top: 10px;
+    }
+    .help-link-btn {
+      display: inline-flex;
+      align-items: center;
+      gap: 4px;
+      padding: 5px 12px;
+      background: #1f2937;
+      border: 1px solid #374151;
+      border-radius: 5px;
+      color: #9ca3af;
+      font-size: 0.75rem;
+      text-decoration: none;
+      cursor: pointer;
+      transition: background 0.15s;
+    }
+    .help-link-btn:hover { background: #374151; color: #e5e7eb; }
+
+    /* ── Toast notifications ── */
+    .toast {
+      position: fixed;
+      bottom: 24px;
+      right: 24px;
+      padding: 10px 20px;
+      border-radius: 6px;
+      font-size: 0.82rem;
+      font-weight: 500;
+      color: white;
+      box-shadow: 0 4px 12px rgba(0, 0, 0, 0.4);
+      opacity: 0;
+      transform: translateY(16px);
+      transition: opacity 0.25s, transform 0.25s;
+      z-index: 10000;
+      pointer-events: none;
+    }
+    .toast.show { opacity: 1; transform: translateY(0); }
+    .toast-success { background: #16a34a; }
+    .toast-error   { background: #dc2626; }
+
+    /* ── Relative timestamp in table ── */
+    .time-ago {
+      font-size: 0.72rem;
+      color: #6b7280;
+      white-space: nowrap;
+    }
+
+    /* ── Repo link in overview ── */
+    .repo-link {
+      display: inline-flex;
+      align-items: center;
+      gap: 5px;
+      color: #60a5fa;
+      text-decoration: none;
+      font-size: 0.85rem;
+      font-weight: 500;
+    }
+    .repo-link:hover { text-decoration: underline; }
+    .repo-link svg { flex-shrink: 0; opacity: 0.7; }
+
+    .load-s3-btn {
+      font-size: 0.75rem;
+      padding: 4px 10px;
+      border-radius: 5px;
+    }
+
+    /* ── Filter chips ── */
+    .filter-chips { display: flex; gap: 6px; flex-wrap: wrap; margin: 10px 0 6px; }
+    .chip {
+      padding: 3px 10px;
+      border-radius: 999px;
+      border: 1px solid #374151;
+      background: #1f2937;
+      color: #9ca3af;
+      font-size: 0.75rem;
+      font-weight: 500;
+      cursor: pointer;
+    }
+    .chip:hover { background: #374151; color: #e5e7eb; }
+    .chip.chip-active { background: #2563eb; border-color: #2563eb; color: #fff; }
+
+    /* ── Live indicator ── */
+    #live-indicator {
+      display: inline-flex;
+      align-items: center;
+      gap: 5px;
+      font-size: 0.72rem;
+      color: #4b5563;
+      margin-left: 10px;
+      vertical-align: middle;
+      transition: color 0.3s;
+    }
+    #live-indicator.is-live { color: #4ade80; }
+    .live-dot { width: 7px; height: 7px; border-radius: 50%; background: currentColor; flex-shrink: 0; }
+    @keyframes blink-dot { 0%,100% { opacity: 1; } 50% { opacity: 0.2; } }
+    .live-dot.blinking { animation: blink-dot 1s step-start infinite; }
+
+    /* Debug panel */
+    #debug-panel {
+      margin-top: 10px;
+      padding: 10px;
+      border: 1px solid #1f2937;
+      border-radius: 8px;
+      background: #0b1120;
+      font-size: 0.78rem;
+      color: #9ca3af;
+      display: none;
+      white-space: pre-wrap;
+      max-height: 200px;
+      overflow: auto;
+      font-family: monospace;
+    }
+  </style>
+</head>
+<body>
+  <div id="loading-overlay" class="loading-overlay">
+    <div>
+      <div class="loading-spinner"></div>
+      <p>Checking for capsules...</p>
+    </div>
+  </div>
+
+  <h1>CapsuleCI Dashboard</h1>
+  <div class="meta">
+    Recent capsules from your dev environment. Click a row to see details.
+  </div>
+
+  <button id="refresh-btn">Refresh</button>
+  <span id="live-indicator">
+    <span class="live-dot" id="live-dot"></span>
+    <span id="live-label">idle</span>
+  </span>
+
+  <div class="filter-chips">
+    <button class="chip chip-active" data-filter="all"    onclick="setFilter('all')">All</button>
+    <button class="chip"             data-filter="active" onclick="setFilter('active')">● Active</button>
+    <button class="chip"             data-filter="drift"  onclick="setFilter('drift')">Drift</button>
+    <button class="chip"             data-filter="fixed"  onclick="setFilter('fixed')">Fixed</button>
+    <button class="chip"             data-filter="error"  onclick="setFilter('error')">Error</button>
+  </div>
+
+  <div id="layout">
+    <!-- Left: table -->
+    <div>
+      <div id="status-message"></div>
+      <table id="capsules-table">
+        <thead>
+          <tr>
+            <th>Capsule ID</th>
+            <th>Repo</th>
+            <th>Status</th>
+            <th>Created</th>
+            <th>Updated</th>
+          </tr>
+        </thead>
+        <tbody id="capsules-body">
+          <tr><td colspan="5">Loading...</td></tr>
+        </tbody>
+      </table>
+    </div>
+
+    <!-- Right: detail panel -->
+    <div id="capsule-details">
+      <h2>
+        Capsule&nbsp;<span id="capsule-id">(none selected)</span>
+        <button id="copy-link-btn" class="secondary" onclick="copyPermalink()" title="Copy permalink" style="font-size:0.72rem;padding:3px 9px;margin-left:8px;" disabled>⎘ Copy link</button>
+      </h2>
+
+      <div id="status-message-box" class="status-message-box hidden">
+        <strong>⚠ Base Branch CI Failing</strong>
+        <span id="status-message-text"></span>
+      </div>
+
+      <!-- 1. Overview -->
+      <div class="section-card">
+        <div class="section-header" onclick="toggleSection('overview')">
+          <h3>Overview</h3>
+          <span class="section-chevron open" id="chevron-overview">▶</span>
+        </div>
+        <div class="section-body" id="section-overview">
+          <div class="overview-grid">
+            <div class="overview-item">
+              <div class="ov-label">Status</div>
+              <div class="ov-value" id="ov-status">-</div>
+            </div>
+            <div class="overview-item">
+              <div class="ov-label">Repo</div>
+              <div class="ov-value" id="ov-repo">-</div>
+            </div>
+            <div class="overview-item">
+              <div class="ov-label">Branch</div>
+              <div class="ov-value mono" id="ov-branch">-</div>
+            </div>
+            <div class="overview-item">
+              <div class="ov-label">Commit (head)</div>
+              <div class="ov-value mono" id="ov-sha">-</div>
+            </div>
+            <div class="overview-item">
+              <div class="ov-label">Created</div>
+              <div class="ov-value" id="ov-created">-</div>
+            </div>
+            <div class="overview-item">
+              <div class="ov-label">Updated</div>
+              <div class="ov-value" id="ov-updated">-</div>
+            </div>
+          </div>
+        </div>
+      </div>
+
+      <!-- 2. Drift Classification -->
+      <div class="section-card" id="section-card-drift">
+        <div class="section-header" onclick="toggleSection('drift')">
+          <h3>Drift Classification</h3>
+          <span class="section-chevron open" id="chevron-drift">▶</span>
+        </div>
+        <div class="section-body" id="section-drift">
+          <div id="drift-content">
+            <div style="color:#6b7280;font-size:0.82rem;">No drift classification data.</div>
+          </div>
+        </div>
+      </div>
+
+      <!-- 3. Verification -->
+      <div class="section-card" id="section-card-verification">
+        <div class="section-header" onclick="toggleSection('verification')">
+          <h3>Verification</h3>
+          <span class="section-chevron open" id="chevron-verification">▶</span>
+        </div>
+        <div class="section-body" id="section-verification">
+          <div id="verification-content">
+            <div style="color:#6b7280;font-size:0.82rem;">No verification data.</div>
+          </div>
+        </div>
+      </div>
+
+      <!-- 4. Patches -->
+      <div class="section-card" id="section-card-patches">
+        <div class="section-header" onclick="toggleSection('patches')">
+          <h3>
+            Patches
+            <span id="patch-count-badge" class="pill" style="display:none"></span>
+          </h3>
+          <span class="section-chevron open" id="chevron-patches">▶</span>
+        </div>
+        <div class="section-body" id="section-patches">
+          <div id="patches-content">
+            <div id="patches-load-area">
+              <div style="color:#6b7280;font-size:0.82rem;" id="patches-placeholder">No patches available.</div>
+            </div>
+          </div>
+        </div>
+      </div>
+
+      <!-- 5. Change Map -->
+      <div class="section-card" id="section-card-changemap">
+        <div class="section-header" onclick="toggleSection('changemap')">
+          <h3>Change Map</h3>
+          <span class="section-chevron open" id="chevron-changemap">▶</span>
+        </div>
+        <div class="section-body" id="section-changemap">
+          <div id="changemap-content">
+            <div style="color:#6b7280;font-size:0.82rem;" id="changemap-placeholder">No changemap available.</div>
+          </div>
+        </div>
+      </div>
+
+      <!-- 6. Fix PR -->
+      <div class="section-card" id="section-card-pr">
+        <div class="section-header" onclick="toggleSection('pr')">
+          <h3>Fix PR</h3>
+          <span class="section-chevron open" id="chevron-pr">▶</span>
+        </div>
+        <div class="section-body" id="section-pr">
+          <div id="pr-content">
+            <div style="color:#6b7280;font-size:0.82rem;">No PR created yet.</div>
+          </div>
+        </div>
+      </div>
+
+      <div id="detail-message"></div>
+      <div id="debug-panel"></div>
+    </div>
+  </div>
+
+  <script>
+    /* ─────────────────────────────────────────────
+       Config & helpers
+    ───────────────────────────────────────────── */
+    const urlParams = new URLSearchParams(window.location.search);
+
+    function normalizeBasePath(p) {
+      if (!p) return p;
+      return p.replace(/\/+$/, "");
+    }
+
+    const API_BASE_PATH = normalizeBasePath(urlParams.get("apiBase") || "/api");
+    const ENV_LABEL = urlParams.get("env") || "dev";
+    document.title = `CapsuleCI Dashboard (${ENV_LABEL})`;
+    document.querySelector("h1").innerText = `CapsuleCI Dashboard (${ENV_LABEL})`;
+
+    const API_KEY_STORAGE = "capsuleci_api_key";
+
+    function getApiKey() {
+      return (urlParams.get("apiKey") || window.localStorage.getItem(API_KEY_STORAGE) || "").trim();
+    }
+    function setApiKey(k) {
+      const key = String(k || "").trim();
+      if (!key) return;
+      window.localStorage.setItem(API_KEY_STORAGE, key);
+    }
+    function buildHeaders() {
+      const h = { "Content-Type": "application/json" };
+      const key = getApiKey();
+      if (key) h["x-capsule-api-key"] = key;
+      return h;
+    }
+    async function ensureApiKeyInteractive() {
+      if (getApiKey()) return true;
+      const entered = window.prompt("Enter CapsuleCI Dashboard API key:");
+      if (entered && entered.trim()) { setApiKey(entered); return true; }
+      return false;
+    }
+
+    function safeCssToken(s) {
+      return String(s || "UNKNOWN").replace(/[^a-zA-Z0-9_-]/g, "_");
+    }
+    function apiUrl(path) {
+      const base = API_BASE_PATH || "/api";
+      const p = String(path || "");
+      return p.startsWith("/") ? `${base}${p}` : `${base}/${p}`;
+    }
+
+    async function fetchJsonOrThrow(resp) {
+      const text = await resp.text();
+      let body = null;
+      try { body = text ? JSON.parse(text) : null; } catch {}
+      if (!resp.ok) {
+        const msg = body?.error ? String(body.error) : `HTTP ${resp.status}`;
+        const err = new Error(msg);
+        err._raw = { status: resp.status, text, body };
+        throw err;
+      }
+      return body;
+    }
+
+    function showDebug(obj) {
+      const el = document.getElementById("debug-panel");
+      el.style.display = "block";
+      el.textContent = typeof obj === "string" ? obj : JSON.stringify(obj, null, 2);
+    }
+    function clearDebug() {
+      const el = document.getElementById("debug-panel");
+      el.style.display = "none";
+      el.textContent = "";
+    }
+
+    function escapeHtml(s) {
+      return String(s ?? "")
+        .replace(/&/g, "&amp;")
+        .replace(/</g, "&lt;")
+        .replace(/>/g, "&gt;");
+    }
+
+    function formatTs(iso) {
+      if (!iso) return "-";
+      try {
+        const d = new Date(iso);
+        return d.toLocaleString(undefined, { month: "short", day: "numeric", hour: "2-digit", minute: "2-digit" });
+      } catch { return iso; }
+    }
+
+    function formatTimeAgo(iso) {
+      if (!iso) return "";
+      const diff = Date.now() - new Date(iso).getTime();
+      const mins = Math.floor(diff / 60000);
+      const hrs  = Math.floor(mins / 60);
+      const days = Math.floor(hrs / 24);
+      if (days > 0) return `${days}d ago`;
+      if (hrs > 0) return `${hrs}h ago`;
+      if (mins > 0) return `${mins}m ago`;
+      return "just now";
+    }
+
+    /* ─────────────────────────────────────────────
+       Section collapse/expand
+    ───────────────────────────────────────────── */
+    function toggleSection(name) {
+      const body = document.getElementById("section-" + name);
+      const chevron = document.getElementById("chevron-" + name);
+      if (!body) return;
+      const collapsed = body.classList.toggle("collapsed");
+      if (chevron) chevron.classList.toggle("open", !collapsed);
+    }
+
+    /* ─────────────────────────────────────────────
+       Table population
+    ───────────────────────────────────────────── */
+    let selectedCapsuleId = null;
+
+    /* ─────────────────────────────────────────────
+       Auto-refresh state & constants
+    ───────────────────────────────────────────── */
+    let detailRefreshTimer = null;
+    let listRefreshTimer   = null;
+
+    const ACTIVE_STATUSES = new Set([
+      'NEW', 'FAILING_COMMAND_PENDING',
+      'REPLAY_BUILDING', 'REPLAY_RUNNING', 'DIFF_WAITING',
+      'DRIFT', 'DRIFT_CONFIRMED', 'DRIFT_CLASSIFICATION_PENDING',
+      'CHANGE_MAP_BUILDING', 'CHANGE_MAP_COMPLETE',
+      'PATCH_GENERATION_PENDING', 'PATCH_GENERATION_COMPLETE',
+      'VERIFICATION_PENDING', 'VERIFICATION_RUNNING', 'FIX_PR_PENDING',
+      'LAST_GREEN_PENDING', 'LAST_GREEN_FOUND',
+      'DUAL_REPLAY_PENDING', 'DUAL_REPLAY_RUNNING', 'ATTRIBUTION_PENDING',
+    ]);
+
+    /* ─────────────────────────────────────────────
+       Filter state & functions
+    ───────────────────────────────────────────── */
+    let activeFilter = 'all';
+    const FILTER_SETS = {
+      active: ACTIVE_STATUSES,
+      drift:  new Set(['DRIFT','DRIFT_CONFIRMED','DRIFT_REJECTED','DRIFT_CLASSIFICATION_PENDING',
+                       'CHANGE_MAP_BUILDING','CHANGE_MAP_COMPLETE',
+                       'PATCH_GENERATION_PENDING','PATCH_GENERATION_COMPLETE']),
+      fixed:  new Set(['VERIFICATION_PENDING','VERIFICATION_RUNNING','VERIFICATION_PASSED',
+                       'FIX_PR_PENDING','FIX_PR_CREATED']),
+      error:  new Set(['ERROR','REPLAY_FAILED','REPLAY_TIMEOUT','REPLAY_TIMED_OUT',
+                       'VERIFICATION_FAILED','FIX_PR_ERROR',
+                       'LAST_GREEN_NOT_FOUND','LAST_GREEN_ERROR']),
+    };
+
+    function setFilter(f) {
+      activeFilter = f;
+      document.querySelectorAll('.chip').forEach(btn =>
+        btn.classList.toggle('chip-active', btn.dataset.filter === f));
+      applyFilter();
+    }
+
+    function applyFilter() {
+      const set = activeFilter === 'all' ? null : FILTER_SETS[activeFilter];
+      document.querySelectorAll('#capsules-body tr').forEach(row => {
+        const status = row.dataset.status || '';
+        row.style.display = (!set || set.has(status)) ? '' : 'none';
+      });
+    }
+
+    function updateRowStatus(capsuleId, status) {
+      for (const row of document.querySelectorAll('#capsules-body tr')) {
+        if (row.dataset.capsuleId === capsuleId) {
+          row.dataset.status = status;
+          const cell = row.cells[2];
+          if (cell) cell.innerHTML =
+            `<span class="status status-${safeCssToken(status)}">${escapeHtml(status)}</span>`;
+          if (activeFilter !== 'all') {
+            const set = FILTER_SETS[activeFilter];
+            row.style.display = (set && set.has(status)) ? '' : 'none';
+          }
+          break;
+        }
+      }
+    }
+
+    /* ─────────────────────────────────────────────
+       Live indicator
+    ───────────────────────────────────────────── */
+    function setLiveIndicator(active, label) {
+      const el  = document.getElementById('live-indicator');
+      const dot = document.getElementById('live-dot');
+      const lbl = document.getElementById('live-label');
+      if (el)  el.classList.toggle('is-live', active);
+      if (lbl) lbl.textContent = label || (active ? 'live' : 'idle');
+      if (dot) dot.classList.toggle('blinking', active);
+    }
+
+    /* ─────────────────────────────────────────────
+       Auto-refresh: detail panel (every 20s)
+    ───────────────────────────────────────────── */
+    function scheduleDetailRefresh(capsule) {
+      clearInterval(detailRefreshTimer);
+      detailRefreshTimer = null;
+      if (!selectedCapsuleId || !ACTIVE_STATUSES.has(capsule.status)) {
+        setLiveIndicator(false, ACTIVE_STATUSES.has(capsule.status) ? 'idle' : 'complete');
+        return;
+      }
+      setLiveIndicator(true, 'live');
+      detailRefreshTimer = setInterval(async () => {
+        if (!selectedCapsuleId) { clearInterval(detailRefreshTimer); return; }
+        try {
+          const c = await fetchCapsule(selectedCapsuleId);
+          renderOverview(c);
+          renderDrift(c);
+          renderVerification(c);
+          renderPR(c);
+          updateRowStatus(c.capsuleId, c.status);
+          // Load S3 content if it just became available
+          const patchPh = document.getElementById('patches-placeholder');
+          if (c.patchesKey && patchPh && patchPh.style.display !== 'none'
+              && !patchPh.innerHTML.includes('spinner')) {
+            patchPh.innerHTML = '<span class="spinner"></span> Loading patches…';
+            fetchS3Content(c.capsuleId, 'patches')
+              .then(r => renderPatches(r.data, c.patchCount))
+              .catch(err => { patchPh.textContent = 'Could not load patches: ' + err.message; });
+          }
+          const cmPh = document.getElementById('changemap-placeholder');
+          if (c.changeMapKey && cmPh && cmPh.style.display !== 'none'
+              && !cmPh.innerHTML.includes('spinner')) {
+            cmPh.innerHTML = '<span class="spinner"></span> Loading changemap…';
+            fetchS3Content(c.capsuleId, 'changemap')
+              .then(r => renderChangemap(r.data))
+              .catch(err => { cmPh.textContent = 'Could not load changemap: ' + err.message; });
+          }
+          if (!ACTIVE_STATUSES.has(c.status)) {
+            clearInterval(detailRefreshTimer);
+            detailRefreshTimer = null;
+            setLiveIndicator(false, 'complete');
+          }
+        } catch (_) {}
+      }, 20000);
+    }
+
+    /* ─────────────────────────────────────────────
+       Auto-refresh: list status pills (every 2 min)
+    ───────────────────────────────────────────── */
+    function scheduleListRefresh() {
+      clearInterval(listRefreshTimer);
+      listRefreshTimer = setInterval(async () => {
+        try {
+          const resp = await fetch(apiUrl('/capsules?limit=50'), { headers: buildHeaders() });
+          const data = await fetchJsonOrThrow(resp);
+          if (!Array.isArray(data)) return;
+          for (const item of data) {
+            if (item.capsuleId) updateRowStatus(item.capsuleId, item.status || 'UNKNOWN');
+          }
+        } catch (_) {}
+      }, 120000);
+    }
+
+    /* ─────────────────────────────────────────────
+       Auto-refresh: relative timestamps (every 60s)
+    ───────────────────────────────────────────── */
+    setInterval(() => {
+      document.querySelectorAll('#capsules-body tr[data-updated-at]').forEach(row => {
+        const cell = row.querySelector('.time-ago');
+        if (cell) cell.textContent = formatTimeAgo(row.dataset.updatedAt);
+      });
+    }, 60000);
+
+    /* ─────────────────────────────────────────────
+       Toast notification
+    ───────────────────────────────────────────── */
+    function showToast(message, type) {
+      const prev = document.querySelector('.toast');
+      if (prev) prev.remove();
+      const el = document.createElement('div');
+      el.className = `toast toast-${type || 'success'}`;
+      el.textContent = message;
+      document.body.appendChild(el);
+      requestAnimationFrame(() => el.classList.add('show'));
+      setTimeout(() => {
+        el.classList.remove('show');
+        setTimeout(() => el.remove(), 300);
+      }, 2000);
+    }
+
+    /* ─────────────────────────────────────────────
+       Copy permalink
+    ───────────────────────────────────────────── */
+    function copyPermalink() {
+      if (!selectedCapsuleId) return;
+      const url = new URL(window.location.href);
+      url.searchParams.set('capsuleId', selectedCapsuleId);
+      url.searchParams.delete('apiKey'); // don't share the key
+      const text = url.toString();
+      const done = () => showToast('Link copied to clipboard', 'success');
+      if (navigator.clipboard) {
+        navigator.clipboard.writeText(text).then(done).catch(() => fallbackCopy(text, done));
+      } else {
+        fallbackCopy(text, done);
+      }
+    }
+    function fallbackCopy(text, cb) {
+      const ta = document.createElement('textarea');
+      ta.value = text;
+      ta.style.position = 'fixed'; ta.style.opacity = '0';
+      document.body.appendChild(ta);
+      ta.select();
+      try { document.execCommand('copy'); cb(); } catch (_) {}
+      document.body.removeChild(ta);
+    }
+
+    function hideLoadingOverlay() {
+      const overlay = document.getElementById('loading-overlay');
+      if (overlay) overlay.classList.add('hidden');
+    }
+
+    function showEmptyState(tbody) {
+      tbody.innerHTML = `<tr><td colspan="5">
+        <div class="empty-state">
+          <div class="empty-state-icon">📦</div>
+          <h3>No Capsules Yet</h3>
+          <p>Push a breaking change to your repository to create your first capsule.</p>
+          <div class="getting-started">
+            <h4>Getting Started:</h4>
+            <ol>
+              <li>Make a code change that breaks tests (e.g., rename a function or add a parameter)</li>
+              <li>Push to GitHub — your webhook will notify CapsuleCI</li>
+              <li>CapsuleCI detects the drift, generates a fix, and opens a PR automatically</li>
+            </ol>
+          </div>
+        </div>
+      </td></tr>`;
+    }
+
+    function showErrorState(tbody, statusMessage, err) {
+      let detail = err.message || String(err);
+      let hint = '';
+      if (detail.includes('Failed to fetch') || detail.includes('NetworkError')) {
+        hint = 'Cannot connect to the API. Check that your AWS infrastructure is deployed.';
+      } else if (detail.includes('401') || detail.includes('403')) {
+        hint = 'Your API key may be invalid or expired.';
+      }
+
+      tbody.innerHTML = `<tr><td colspan="5">
+        <div class="error-state">
+          <div class="error-state-icon">⚠️</div>
+          <h3>Something went wrong</h3>
+          <p>${escapeHtml(detail)}${hint ? '<br>' + escapeHtml(hint) : ''}</p>
+          <button class="retry-btn" onclick="fetchCapsules()">Retry</button>
+          <div class="troubleshooting-box">
+            <h4>Troubleshooting:</h4>
+            <ul>
+              <li><strong>Check webhook:</strong> Repo → Settings → Webhooks — look for delivery status</li>
+              <li><strong>Verify deployment:</strong> Run <code style="color:#60a5fa;">npm run deploy</code> in capsuleci-infra</li>
+              <li><strong>CloudWatch logs:</strong> Check Lambda function logs for errors</li>
+              <li><strong>API key:</strong> Reload with <code style="color:#60a5fa;">?apiKey=YOUR_KEY</code> in URL</li>
+            </ul>
+          </div>
+        </div>
+      </td></tr>`;
+      statusMessage.textContent = "";
+    }
+
+    async function fetchCapsules() {
+      const tbody = document.getElementById("capsules-body");
+      const statusMessage = document.getElementById("status-message");
+      tbody.innerHTML = "<tr><td colspan='5'><span class='spinner'></span> Loading capsules...</td></tr>";
+      statusMessage.textContent = "";
+      clearDebug();
+
+      try {
+        const resp = await fetch(apiUrl("/capsules?limit=50"), {
+          method: "GET",
+          headers: buildHeaders(),
+        });
+        if (resp.status === 401 || resp.status === 403) {
+          const ok = await ensureApiKeyInteractive();
+          if (ok) return fetchCapsules();
+          tbody.innerHTML = "<tr><td colspan='5'>Unauthorized. Reload with a valid API key.</td></tr>";
+          hideLoadingOverlay();
+          return;
+        }
+        const data = await fetchJsonOrThrow(resp);
+        hideLoadingOverlay();
+
+        if (!Array.isArray(data) || data.length === 0) {
+          showEmptyState(tbody);
+          return;
+        }
+        tbody.innerHTML = "";
+        let autoSelectRow = null;
+        const deepLinkId = urlParams.get("capsuleId");
+        for (const item of data) {
+          const tr = document.createElement("tr");
+          tr.classList.add("row-clickable");
+          const capsuleId = item.capsuleId || "";
+          const status = item.status || "UNKNOWN";
+          tr.dataset.capsuleId = capsuleId;
+          tr.dataset.status    = status;
+
+          const updatedIso = item.updatedAt || item.createdAt || "";
+          tr.dataset.updatedAt = updatedIso;
+          tr.innerHTML = `
+            <td style="font-family:monospace;font-size:0.78rem;">${escapeHtml(capsuleId)}</td>
+            <td>${escapeHtml(item.repo || "")}</td>
+            <td><span class="status status-${safeCssToken(status)}">${escapeHtml(status)}</span></td>
+            <td>${formatTs(item.createdAt)}</td>
+            <td class="time-ago">${formatTimeAgo(updatedIso)}</td>
+          `;
+          tr.addEventListener("click", () => {
+            selectedCapsuleId = capsuleId;
+            highlightSelectedRow(tr);
+            loadCapsuleDetails(capsuleId);
+          });
+          tbody.appendChild(tr);
+          if (deepLinkId && capsuleId === deepLinkId) autoSelectRow = tr;
+        }
+        applyFilter();
+        const firstVisible = document.querySelector("#capsules-body tr:not([style*='display: none'])");
+        if (autoSelectRow) autoSelectRow.click();
+        else if (firstVisible) firstVisible.click();
+        statusMessage.textContent = `Loaded ${data.length} capsules.`;
+      } catch (err) {
+        console.error(err);
+        hideLoadingOverlay();
+        showErrorState(tbody, statusMessage, err);
+        if (err._raw) showDebug({ where: "fetchCapsules", ...err._raw });
+      }
+    }
+
+    function highlightSelectedRow(selectedRow) {
+      document.querySelectorAll("#capsules-body tr").forEach(r => r.classList.remove("row-selected"));
+      if (selectedRow) selectedRow.classList.add("row-selected");
+    }
+
+    /* ─────────────────────────────────────────────
+       Capsule detail loading
+    ───────────────────────────────────────────── */
+    async function fetchCapsule(id) {
+      const resp = await fetch(apiUrl(`/capsules/${id}`), { method: "GET", headers: buildHeaders() });
+      if (resp.status === 401 || resp.status === 403) {
+        const ok = await ensureApiKeyInteractive();
+        if (ok) return fetchCapsule(id);
+        throw new Error(`Unauthorized (${resp.status})`);
+      }
+      return fetchJsonOrThrow(resp);
+    }
+
+    async function fetchS3Content(id, type) {
+      const resp = await fetch(apiUrl(`/capsules/${id}/s3-content?type=${type}`), {
+        method: "GET",
+        headers: buildHeaders(),
+      });
+      return fetchJsonOrThrow(resp);
+    }
+
+    async function loadCapsuleDetails(id) {
+      const detailMessage = document.getElementById("detail-message");
+      const statusMessageBox = document.getElementById("status-message-box");
+      const statusMessageText = document.getElementById("status-message-text");
+
+      detailMessage.textContent = "Loading...";
+      statusMessageBox.classList.add("hidden");
+      clearDebug();
+
+      // Reset all sections to placeholder
+      resetDetailPanel();
+
+      try {
+        const capsule = await fetchCapsule(id);
+
+        document.getElementById("capsule-id").textContent = capsule.capsuleId || id;
+
+        // Status message box
+        if (capsule.status === "CI_ALREADY_FAILING" && capsule.statusMessage) {
+          statusMessageBox.classList.remove("hidden");
+          statusMessageText.textContent = capsule.statusMessage;
+        }
+
+        // ── Overview ──────────────────────────────
+        renderOverview(capsule);
+
+        // ── Drift classification ──────────────────
+        renderDrift(capsule);
+
+        // ── Verification ──────────────────────────
+        renderVerification(capsule);
+
+        // ── PR ───────────────────────────────────
+        renderPR(capsule);
+
+        // ── Patches (load from S3 if key present) ─
+        if (capsule.patchesKey) {
+          document.getElementById("patches-placeholder").innerHTML =
+            `<span class="spinner"></span> Loading patches…`;
+          fetchS3Content(id, "patches")
+            .then(r => renderPatches(r.data, capsule.patchCount))
+            .catch(err => {
+              document.getElementById("patches-placeholder").textContent =
+                "Could not load patches: " + (err.message || String(err));
+            });
+        }
+
+        // ── Changemap (load from S3 if key present) ─
+        if (capsule.changeMapKey) {
+          document.getElementById("changemap-placeholder").innerHTML =
+            `<span class="spinner"></span> Loading changemap…`;
+          fetchS3Content(id, "changemap")
+            .then(r => renderChangemap(r.data))
+            .catch(err => {
+              document.getElementById("changemap-placeholder").textContent =
+                "Could not load changemap: " + (err.message || String(err));
+            });
+        }
+
+        // Enable copy link button and start auto-refresh
+        const copyBtn = document.getElementById('copy-link-btn');
+        if (copyBtn) copyBtn.disabled = false;
+        scheduleDetailRefresh(capsule);
+
+        detailMessage.textContent = "";
+      } catch (err) {
+        console.error(err);
+        detailMessage.textContent = "Error: " + (err.message || "Check the console.");
+        if (err._raw) showDebug({ where: "loadCapsuleDetails", ...err._raw });
+      }
+    }
+
+    function resetDetailPanel() {
+      document.getElementById("capsule-id").textContent = "(loading)";
+      // Overview
+      ["ov-status","ov-repo","ov-branch","ov-sha","ov-created","ov-updated"].forEach(id => {
+        document.getElementById(id).textContent = "-";
+      });
+      // Drift
+      document.getElementById("drift-content").innerHTML =
+        `<div style="color:#6b7280;font-size:0.82rem;">No drift classification data.</div>`;
+      // Verification
+      document.getElementById("verification-content").innerHTML =
+        `<div style="color:#6b7280;font-size:0.82rem;">No verification data.</div>`;
+      // Patches
+      document.getElementById("patches-placeholder").textContent = "No patches available.";
+      document.getElementById("patches-placeholder").style.display = "";
+      document.getElementById("patch-count-badge").style.display = "none";
+      // Changemap
+      document.getElementById("changemap-placeholder").textContent = "No changemap available.";
+      document.getElementById("changemap-placeholder").style.display = "";
+      // PR
+      document.getElementById("pr-content").innerHTML =
+        `<div style="color:#6b7280;font-size:0.82rem;">No PR created yet.</div>`;
+    }
+
+    /* ─────────────────────────────────────────────
+       Render helpers
+    ───────────────────────────────────────────── */
+
+    function renderOverview(c) {
+      const statusEl = document.getElementById("ov-status");
+      const status = c.status || "UNKNOWN";
+      statusEl.innerHTML = `<span class="status status-${safeCssToken(status)}">${escapeHtml(status)}</span>`;
+
+      const repoEl = document.getElementById("ov-repo");
+      if (c.repo && c.repoHttpUrl) {
+        repoEl.innerHTML = `<a class="repo-link" href="${escapeHtml(c.repoHttpUrl)}" target="_blank">
+          <svg width="14" height="14" viewBox="0 0 16 16" fill="currentColor">
+            <path d="M8 0C3.58 0 0 3.58 0 8c0 3.54 2.29 6.53 5.47 7.59.4.07.55-.17.55-.38 0-.19-.01-.82-.01-1.49-2.01.37-2.53-.49-2.69-.94-.09-.23-.48-.94-.82-1.13-.28-.15-.68-.52-.01-.53.63-.01 1.08.58 1.23.82.72 1.21 1.87.87 2.33.66.07-.52.28-.87.51-1.07-1.78-.2-3.64-.89-3.64-3.95 0-.87.31-1.59.82-2.15-.08-.2-.36-1.02.08-2.12 0 0 .67-.21 2.2.82.64-.18 1.32-.27 2-.27.68 0 1.36.09 2 .27 1.53-1.04 2.2-.82 2.2-.82.44 1.1.16 1.92.08 2.12.51.56.82 1.27.82 2.15 0 3.07-1.87 3.75-3.65 3.95.29.25.54.73.54 1.48 0 1.07-.01 1.93-.01 2.2 0 .21.15.46.55.38A8.013 8.013 0 0016 8c0-4.42-3.58-8-8-8z"/>
+          </svg>
+          ${escapeHtml(c.repo)}
+        </a>`;
+      } else {
+        repoEl.textContent = c.repo || "-";
+      }
+      document.getElementById("ov-branch").textContent = c.branch || "-";
+
+      const sha = c.headSha || c.commitSha || "";
+      const shaEl = document.getElementById("ov-sha");
+      if (sha && c.repoHttpUrl) {
+        shaEl.innerHTML = `<a class="sha-link" href="${escapeHtml(c.repoHttpUrl)}/commit/${escapeHtml(sha)}" target="_blank">${escapeHtml(sha.slice(0,8))}</a>`;
+      } else if (sha) {
+        shaEl.textContent = sha.slice(0, 8);
+      } else {
+        shaEl.textContent = "-";
+      }
+
+      document.getElementById("ov-created").textContent = formatTs(c.createdAt);
+      const updatedAgo = c.updatedAt ? ` (${formatTimeAgo(c.updatedAt)})` : "";
+      document.getElementById("ov-updated").textContent = formatTs(c.updatedAt) + updatedAgo;
+    }
+
+    function renderDrift(c) {
+      const el = document.getElementById("drift-content");
+      const classification = c.driftClassification || "";
+      const driftType = c.driftType || "";
+      const confidence = c.driftConfidence || "";
+      const reason = c.driftReason || "";
+
+      if (!classification && !driftType) {
+        el.innerHTML = `<div style="color:#6b7280;font-size:0.82rem;">No drift classification data.</div>`;
+        return;
+      }
+
+      const classLabel = classification || (driftType ? "DRIFT" : "UNKNOWN");
+      let html = `<div style="display:flex;align-items:center;gap:8px;flex-wrap:wrap;margin-bottom:8px;">`;
+      html += `<span class="drift-badge drift-${safeCssToken(classLabel)}">${escapeHtml(classLabel)}</span>`;
+      if (driftType) {
+        html += `<span class="pill" style="background:#1f2937;color:#a5b4fc;font-size:0.73rem;">${escapeHtml(driftType)}</span>`;
+      }
+      if (confidence) {
+        html += `<span class="confidence-badge confidence-${safeCssToken(confidence)}">${escapeHtml(confidence)}</span>`;
+      }
+      html += `</div>`;
+      if (reason) {
+        html += `<div class="drift-reason">${escapeHtml(reason)}</div>`;
+      }
+      el.innerHTML = html;
+    }
+
+    function renderVerification(c) {
+      const el = document.getElementById("verification-content");
+      const passed = c.verificationPassed;
+      const runs = c.verificationRuns;
+
+      if (passed === undefined && runs === undefined) {
+        const verifyingStatuses = ['VERIFICATION_PENDING', 'VERIFICATION_RUNNING'];
+        if (verifyingStatuses.includes(c.status)) {
+          el.innerHTML = `<div style="display:flex;align-items:center;gap:6px;color:#60a5fa;font-size:0.82rem;">
+            <span class="spinner"></span> Verification in progress...
+          </div>
+          <div class="verification-explain" style="border-left:3px solid #60a5fa;margin-top:10px;">
+            Running tests to ensure the generated patch is correct. This typically takes 1–3 minutes.
+          </div>`;
+        } else {
+          el.innerHTML = `<div style="color:#6b7280;font-size:0.82rem;">No verification data.</div>`;
+        }
+        return;
+      }
+
+      const p = Number(passed ?? 0);
+      const r = Number(runs ?? 0);
+      const pct = r > 0 ? Math.round((p / r) * 100) : 0;
+      const allPassed = r > 0 && p === r;
+      const anyFailed = p < r;
+
+      const scoreClass = allPassed ? "all-passed" : (p === 0 && r > 0 ? "failed" : "partial");
+      const fillClass = allPassed ? "passed" : (anyFailed ? "partial" : "failed");
+
+      let html = `
+        <div style="display:flex;align-items:flex-end;gap:12px;margin-bottom:10px;">
+          <div>
+            <div class="verification-score ${scoreClass}">${p}/${r}</div>
+            <div style="font-size:0.72rem;color:#6b7280;margin-top:2px;">runs passed</div>
+          </div>
+          <div style="flex:1;">
+            <div style="font-size:0.72rem;color:#9ca3af;margin-bottom:3px;">${pct}% success rate</div>
+            <div class="verification-bar-wrap">
+              <div class="verification-bar-fill ${fillClass}" style="width:${pct}%"></div>
+            </div>
+          </div>
+        </div>
+      `;
+
+      if (allPassed) {
+        html += `<div style="display:flex;align-items:center;gap:6px;color:#22c55e;font-size:0.82rem;font-weight:600;">
+          ✓ All ${r} verification runs passed — fix is stable
+        </div>`;
+        html += `<div class="verification-explain" style="border-left:3px solid #22c55e;">
+          A pull request will be created automatically with the verified fix.
+        </div>`;
+      } else if (r > 0 && p === 0) {
+        html += `<div style="color:#f87171;font-size:0.82rem;">✗ All verification runs failed</div>`;
+        html += renderVerificationFailureHelp();
+      } else if (r > 0) {
+        html += `<div style="color:#fcd34d;font-size:0.82rem;">⚠ Partial — ${r - p} run(s) failed</div>`;
+        html += renderVerificationFailureHelp();
+      }
+
+      if (c.verificationError) {
+        html += `<div style="margin-top:6px;color:#f87171;font-size:0.78rem;font-family:monospace;">${escapeHtml(c.verificationError)}</div>`;
+      }
+
+      if (c.verificationCompletedAt) {
+        html += `<div style="margin-top:6px;font-size:0.72rem;color:#4b5563;">Completed ${formatTs(c.verificationCompletedAt)}</div>`;
+      }
+
+      el.innerHTML = html;
+    }
+
+    function renderVerificationFailureHelp() {
+      return `
+        <div class="verification-explain" style="border-left:3px solid #f59e0b;">
+          <h4>Why did verification fail?</h4>
+          <ul>
+            <li>The breaking change may be more complex than initially detected</li>
+            <li>Additional files or dependencies may need updating</li>
+            <li>The drift type may require manual review</li>
+          </ul>
+          <h4>What to do next:</h4>
+          <ol>
+            <li><strong>Review the patch</strong> in the Patches section below — it can serve as a starting point</li>
+            <li><strong>Check test logs</strong> in CloudWatch for the specific failure details</li>
+            <li><strong>Apply manually:</strong> Copy the generated patch and adjust as needed</li>
+          </ol>
+        </div>`;
+    }
+
+    function renderPR(c) {
+      const el = document.getElementById("pr-content");
+
+      if (!c.fixPrUrl && !c.fixPrError) {
+        const statusesThatMayGetPR = [
+          "VERIFICATION_PASSED","FIX_PR_PENDING","FIX_PR_CREATED"
+        ];
+        if (statusesThatMayGetPR.includes(c.status)) {
+          el.innerHTML = `<div style="color:#6b7280;font-size:0.82rem;">PR creation pending…</div>`;
+        } else {
+          el.innerHTML = `<div style="color:#6b7280;font-size:0.82rem;">No PR created yet.</div>`;
+        }
+        return;
+      }
+
+      let html = "";
+
+      if (c.fixPrUrl) {
+        html += `<div class="pr-section-row">
+          <div>
+            <div style="font-size:0.72rem;color:#6b7280;margin-bottom:3px;">Fix Pull Request</div>
+            <a class="pr-link" href="${escapeHtml(c.fixPrUrl)}" target="_blank">
+              PR #${escapeHtml(String(c.fixPrNumber || "?"))}  →  View on GitHub
+            </a>
+          </div>
+          <span class="status status-FIX_PR_CREATED" style="align-self:flex-start;">FIX PR CREATED</span>
+        </div>`;
+        if (c.fixPrCreatedAt) {
+          html += `<div style="font-size:0.72rem;color:#4b5563;margin-top:4px;">Created ${formatTs(c.fixPrCreatedAt)}</div>`;
+        }
+      }
+
+      if (c.fixPrError) {
+        html += `<div style="margin-top:6px;color:#f87171;font-size:0.78rem;font-family:monospace;">${escapeHtml(c.fixPrError)}</div>`;
+      }
+
+      el.innerHTML = html;
+    }
+
+    /* ─────────────────────────────────────────────
+       Patch rendering
+    ───────────────────────────────────────────── */
+
+    function renderPatches(patches, patchCount) {
+      const placeholder = document.getElementById("patches-placeholder");
+      placeholder.style.display = "none";
+
+      const badge = document.getElementById("patch-count-badge");
+
+      if (!Array.isArray(patches) || patches.length === 0) {
+        placeholder.textContent = "No patches were generated for this capsule.";
+        placeholder.style.display = "";
+        return;
+      }
+
+      badge.textContent = `${patches.length} file${patches.length > 1 ? "s" : ""}`;
+      badge.style.display = "";
+
+      let html = "";
+      for (const patch of patches) {
+        const filename = patch.file || "unknown";
+        const ext = filename.split(".").pop() || "";
+        const langClass = ext === "py" ? "py" : (ext === "ts" || ext === "tsx" ? "ts" : (ext === "js" || ext === "jsx" ? "js" : ""));
+        const hunks = Array.isArray(patch.hunks) ? patch.hunks : [];
+        const hunkCount = hunks.length;
+
+        html += `<div class="patch-file-header">
+          <span class="filename">${escapeHtml(filename)}</span>
+          <span style="display:flex;align-items:center;gap:6px;">
+            ${langClass ? `<span class="patch-file-badge ${langClass}">${escapeHtml(ext)}</span>` : ""}
+            <span style="color:#4b5563;">${hunkCount} hunk${hunkCount !== 1 ? "s" : ""}</span>
+          </span>
+        </div>`;
+
+        for (const hunk of hunks) {
+          const ct = hunk.changeType || "other";
+          html += `<div class="hunk-block">
+            <div class="hunk-reason">
+              Line ${escapeHtml(String(hunk.startLine || "?"))}
+              <span class="change-type ct-${safeCssToken(ct)}">${escapeHtml(ct)}</span>
+              ${hunk.reason ? `— ${escapeHtml(hunk.reason)}` : ""}
+            </div>
+            <div>
+              <div class="diff-line removed">
+                <span class="diff-line-num">${hunk.startLine || ""}</span>
+                <span class="diff-line-content">${escapeHtml(hunk.oldContent || "")}</span>
+              </div>
+              <div class="diff-line added">
+                <span class="diff-line-num">${hunk.startLine || ""}</span>
+                <span class="diff-line-content">${escapeHtml(hunk.newContent || "")}</span>
+              </div>
+            </div>
+          </div>`;
+        }
+      }
+
+      const container = document.getElementById("patches-content");
+      // Replace placeholder area
+      container.innerHTML = `<div id="patches-placeholder" style="display:none"></div>${html}`;
+    }
+
+    /* ─────────────────────────────────────────────
+       Changemap rendering
+    ───────────────────────────────────────────── */
+
+    function renderChangemap(cm) {
+      const placeholder = document.getElementById("changemap-placeholder");
+      placeholder.style.display = "none";
+
+      if (!cm || typeof cm !== "object") {
+        placeholder.textContent = "Could not parse changemap.";
+        placeholder.style.display = "";
+        return;
+      }
+
+      const sections = [];
+
+      function pushSection(title, items, renderItem) {
+        if (!Array.isArray(items) || items.length === 0) return;
+        let html = `<div class="changemap-category">
+          <div class="changemap-category-title">${escapeHtml(title)} (${items.length})</div>`;
+        for (const item of items) {
+          html += renderItem(item);
+        }
+        html += `</div>`;
+        sections.push(html);
+      }
+
+      pushSection("Symbol Renames", cm.symbolRenames, (r) =>
+        `<div class="changemap-item">
+          <span class="cm-old">${escapeHtml(r.oldName)}</span>
+          <span class="cm-arrow">→</span>
+          <span class="cm-new">${escapeHtml(r.newName)}</span>
+          <span class="pill" style="font-size:0.65rem;">${escapeHtml(r.symbolType || "")}</span>
+          <span class="cm-src">${escapeHtml(shortPath(r.sourceFile))}</span>
+        </div>`
+      );
+
+      pushSection("Python Signature Changes", cm.pySignatureChanges, (sc) =>
+        `<div class="changemap-item" style="flex-direction:column;align-items:flex-start;gap:3px;">
+          <div style="display:flex;align-items:center;gap:6px;">
+            <span style="color:#e5e7eb;font-weight:600;">${escapeHtml(sc.functionName)}</span>
+            <span class="pill" style="font-size:0.65rem;">${escapeHtml(sc.type || "")}</span>
+            <span class="cm-src">${escapeHtml(shortPath(sc.sourceFile))}</span>
+          </div>
+          ${renderSigParams(sc)}
+        </div>`
+      );
+
+      pushSection("JS/TS Signature Changes", cm.jsSignatureChanges, (sc) =>
+        `<div class="changemap-item" style="flex-direction:column;align-items:flex-start;gap:3px;">
+          <div style="display:flex;align-items:center;gap:6px;">
+            <span style="color:#e5e7eb;font-weight:600;">${escapeHtml(sc.functionName)}</span>
+            <span class="pill" style="font-size:0.65rem;">${escapeHtml(sc.type || "")}</span>
+            <span class="cm-src">${escapeHtml(shortPath(sc.sourceFile))}</span>
+          </div>
+          ${renderSigParams(sc)}
+        </div>`
+      );
+
+      pushSection("Import Changes (JS/TS)", cm.jsImportChanges, (ic) =>
+        `<div class="changemap-item">
+          <span class="cm-old">${escapeHtml(ic.oldPath)}</span>
+          <span class="cm-arrow">→</span>
+          <span class="cm-new">${escapeHtml(ic.newPath)}</span>
+        </div>`
+      );
+
+      pushSection("Import Changes (Python)", cm.pyImportChanges, (ic) =>
+        `<div class="changemap-item">
+          <span class="cm-old">${escapeHtml(ic.oldModule)}</span>
+          <span class="cm-arrow">→</span>
+          <span class="cm-new">${escapeHtml(ic.newModule)}</span>
+        </div>`
+      );
+
+      pushSection("Type Renames", cm.typeRenames, (r) =>
+        `<div class="changemap-item">
+          <span class="cm-old">${escapeHtml(r.oldName)}</span>
+          <span class="cm-arrow">→</span>
+          <span class="cm-new">${escapeHtml(r.newName)}</span>
+          <span class="cm-src">${escapeHtml(shortPath(r.sourceFile))}</span>
+        </div>`
+      );
+
+      pushSection("Python Decorator Changes", cm.pyDecoratorChanges, (dc) =>
+        `<div class="changemap-item">
+          <span style="color:#c4b5fd;">${escapeHtml(dc.decoratorName)}</span>
+          <span class="cm-old">${escapeHtml(dc.oldPath)}</span>
+          <span class="cm-arrow">→</span>
+          <span class="cm-new">${escapeHtml(dc.newPath)}</span>
+          <span class="cm-src">${escapeHtml(shortPath(dc.sourceFile))}</span>
+        </div>`
+      );
+
+      pushSection("Python Method Renames", cm.pyMethodChanges, (mc) =>
+        `<div class="changemap-item">
+          <span style="color:#c4b5fd;">${escapeHtml(mc.className)}.</span>
+          <span class="cm-old">${escapeHtml(mc.oldName)}</span>
+          <span class="cm-arrow">→</span>
+          <span class="cm-new">${escapeHtml(mc.newName)}</span>
+          <span class="cm-src">${escapeHtml(shortPath(mc.sourceFile))}</span>
+        </div>`
+      );
+
+      pushSection("Python Fixture Changes", cm.pyFixtureChanges, (fc) =>
+        `<div class="changemap-item">
+          <span class="cm-old">${escapeHtml(fc.oldName)}</span>
+          <span class="cm-arrow">→</span>
+          <span class="cm-new">${escapeHtml(fc.newName)}</span>
+          <span class="cm-src">${escapeHtml(shortPath(fc.sourceFile))}</span>
+        </div>`
+      );
+
+      if (sections.length === 0) {
+        const container = document.getElementById("changemap-content");
+        container.innerHTML = `<div id="changemap-placeholder" style="color:#6b7280;font-size:0.82rem;">Changemap is empty (no detectable changes).</div>`;
+        return;
+      }
+
+      const container = document.getElementById("changemap-content");
+      container.innerHTML = `<div id="changemap-placeholder" style="display:none"></div>${sections.join("")}`;
+    }
+
+    function renderSigParams(sc) {
+      let parts = [];
+      if (Array.isArray(sc.addedParams) && sc.addedParams.length > 0) {
+        parts.push(`<span style="color:#86efac;">+ ${sc.addedParams.map(p => escapeHtml(p.name + (p.type ? `: ${p.type}` : ""))).join(", ")}</span>`);
+      }
+      if (Array.isArray(sc.removedParamIndices) && sc.removedParamIndices.length > 0) {
+        parts.push(`<span style="color:#fca5a5;">- indices [${sc.removedParamIndices.join(", ")}]</span>`);
+      }
+      if (Array.isArray(sc.changedParams) && sc.changedParams.length > 0) {
+        const changes = sc.changedParams.map(cp =>
+          `${escapeHtml(cp.oldParam?.name || "?")} → ${escapeHtml(cp.newParam?.name || "?")}`
+        ).join(", ");
+        parts.push(`<span style="color:#fcd34d;">~ ${changes}</span>`);
+      }
+      if (parts.length === 0) return "";
+      return `<div style="font-size:0.75rem;margin-top:2px;">${parts.join(" &nbsp; ")}</div>`;
+    }
+
+    function shortPath(p) {
+      if (!p) return "";
+      const parts = p.replace(/\\/g, "/").split("/");
+      return parts.length > 2 ? "…/" + parts.slice(-2).join("/") : p;
+    }
+
+    /* ─────────────────────────────────────────────
+       Bootstrap
+    ───────────────────────────────────────────── */
+    document.getElementById("refresh-btn").addEventListener("click", fetchCapsules);
+    fetchCapsules();
+    scheduleListRefresh();
+  </script>
+</body>
+</html>

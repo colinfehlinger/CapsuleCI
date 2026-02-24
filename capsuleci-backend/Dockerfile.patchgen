@@ -1,0 +1,48 @@
+# Stage 1: Build stage
+FROM public.ecr.aws/lambda/nodejs:20 AS builder
+
+# Install Python and git for building
+RUN dnf install -y python3 python3-pip git && \
+    dnf clean all
+
+WORKDIR /build
+
+# Copy package files
+COPY package*.json ./
+
+# Install ALL dependencies (needed for building)
+RUN npm ci
+
+# Copy source files
+COPY tsconfig.json ./
+COPY src ./src
+
+# Bundle the Lambda function - REMOVED @babel/* from externals
+RUN npm install -g esbuild && \
+    esbuild src/patch-generator-lambda.ts \
+      --bundle \
+      --platform=node \
+      --target=node20 \
+      --format=esm \
+      --outfile=patch-generator-lambda.mjs \
+      --banner:js="import { createRequire } from 'module'; const require = createRequire(import.meta.url);" \
+      --external:@aws-sdk/* \
+      --external:@smithy/* \
+      --external:@octokit/*
+
+# Stage 2: Final runtime image
+FROM public.ecr.aws/lambda/nodejs:20
+
+# Install Python 3.9+ (required for ast.unparse()) and git
+RUN dnf install -y python3 python3-pip git && \
+    dnf clean all && \
+    python3 --version
+
+# Copy bundled code from builder
+COPY --from=builder /build/patch-generator-lambda.mjs ${LAMBDA_TASK_ROOT}/
+
+# Copy node_modules from builder (for externalized packages)
+COPY --from=builder /build/node_modules ${LAMBDA_TASK_ROOT}/node_modules
+
+# Set the handler
+CMD [ "patch-generator-lambda.handler" ]

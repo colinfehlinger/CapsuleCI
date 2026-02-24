@@ -1,0 +1,125 @@
+# Dependencies
+node_modules/
+
+# Build output
+dist/
+*.js
+*.d.ts
+!jest.config.js
+!cdk.json
+!cf-fn-dev.js
+!cf-fn-live.js
+cdk.out/
+.cdk.staging/
+
+# Zips & bundles
+*.zip
+
+# Secrets & credentials — NEVER commit
+**/key.json
+**/dashboard-api-key.json
+**/cdk-outputs.json
+
+# AWS / CDK artifacts
+deployed-template.json
+template.json
+template.yaml
+changeset-with-hooks.json
+stack-events*.json
+
+# Debug, testing, & scratch files
+*.log
+*.txt
+*.diff
+*.backup
+out.json
+response.json
+response2.json
+replay-response.json
+payload.json
+original-payload.json
+invoke.json
+capsule.json
+capsule-detail.json
+capsule-full.json
+all-capsules.json
+working-capsule.json
+new-capsule.json
+diff.json
+diff-artifact.json
+logs.json
+values.json
+values_empty.json
+values_true.json
+routes.json
+names.json
+esm.json
+ean.json
+ean2.json
+eav.json
+eav2.json
+eav3.json
+ecs_task.json
+ddb-key.json
+ddbkey.json
+sqs_attrs.json
+webhook_sqs_hits.json
+worker_events.json
+capsuleci-infra/6081ccfd-*.log
+capsuleci-infra/repro*.sh
+capsuleci-infra/taskdef*.json
+capsuleci-infra/diagnose-capsuleci.ps1
+
+# Demo scratch files
+capsuleci-demo/capsule-*.json
+capsuleci-demo/changemap*.json
+capsuleci-demo/drift-*.json
+capsuleci-demo/patch-gen-*.json
+capsuleci-demo/patch-gen-*.txt
+capsuleci-demo/patches*.json
+capsuleci-demo/pr-*.json
+capsuleci-demo/test-event.json
+capsuleci-demo/lambda-url.txt
+capsuleci-demo/errors.txt
+capsuleci-demo/nul
+capsuleci-demo/git-diff-latest.diff
+capsuleci-demo/key2.json
+capsuleci-demo/attempt-*.done.json
+capsuleci-demo/attempt-*.log
+capsuleci-demo/replay.log
+capsuleci-demo/response*.json
+capsuleci-demo/payload.json
+capsuleci-demo/diff.json
+capsuleci-demo/drift-test-signature/
+
+# Backend scratch files
+capsuleci-backend/capsule-filter.json
+capsuleci-backend/git-diff.txt
+capsuleci-backend/payload.json
+capsuleci-backend/replay-response.json
+capsuleci-backend/test-*.js
+capsuleci-backend/test_regex.py
+capsuleci-backend/src/test-ast.ts
+capsuleci-backend/src/transformers/python-transformer.ts.backup
+capsuleci-demo/src/api.ts.backup
+
+# Lambda build artifact
+lambda-code/
+lambda-code.zip
+
+# Infra compiled Lambda dir
+capsuleci-infra/lambda-capsuleci-*
+
+# Infra scratch artifacts
+capsuleci-infra/attempt-*.json
+capsuleci-infra/cf-test-event.json
+capsuleci-infra/.npmignore
+
+# IDE & local settings
+.claude/
+.vscode/
+.github/copilot-instructions.md
+
+# OS files
+.DS_Store
+Thumbs.db
